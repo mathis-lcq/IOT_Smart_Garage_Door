@@ -1,0 +1,182 @@
+type: smart_garage
+description: Schema for Smart Garage Digital Replica representing a physical garage door system with sensors and controls
+
+# Collection configuration for MongoDB
+collection:
+  name: smart_garages
+  indexes:
+    - fields: ["_id"]
+      unique: true
+    - fields: ["profile.name"]
+      unique: true
+    - fields: ["profile.location"]
+    - fields: ["data.door_status"]
+    - fields: ["metadata.owner_id"]
+
+# Schema definition
+schemas:
+  # Common fields structure
+  common_fields:
+    profile:
+      _id: str                    # Internal ID for the Digital Replica
+      type: str                   # Type of the DR (e.g., "smart_garage")
+      name: str
+      description: str
+      location: str
+      garage_type: str
+      installation_date: datetime
+      hardware_version: str
+      firmware_version: str
+    
+    metadata:
+      owner_id: str
+      created_at: datetime
+      updated_at: datetime
+      last_command_at: datetime
+      status: str
+
+  # Entity-specific data
+  entity:
+    data:
+      door_status: str
+      last_opened_at: datetime
+      last_closed_at: datetime
+      activity_logs: List[Dict]
+      authorized_pins: List[str]
+      geofence_enabled: bool
+      auto_close_enabled: bool
+      auto_close_delay: int
+
+  # Validation rules
+  validations:
+    mandatory_fields:
+      profile:
+        - _id
+        - type
+        - name
+        - location
+        - garage_type
+      metadata:
+        - owner_id
+        - created_at
+        - status
+      data:
+        - door_status
+
+    initialization:
+      profile:
+        type: "smart_garage"
+        garage_type: "residential"
+        hardware_version: "v1.0"
+        firmware_version: "1.0.0"
+
+      metadata:
+        status: "active"
+
+      data:
+        door_status: "closed"
+        activity_logs: []
+        authorized_pins: []
+        geofence_enabled: false
+        auto_close_enabled: true
+        auto_close_delay: 300
+    
+    type_constraints:
+      # Profile constraints
+      type:
+        enum: ["smart_garage"]
+        description: "Type of Digital Replica"
+      
+      garage_type:
+        enum: ["residential", "commercial", "industrial"]
+      
+      # Metadata constraints
+      status:
+        enum: ["active", "inactive", "maintenance", "error"]
+      
+      # Data constraints
+      door_status:
+        enum: ["open", "closed", "opening", "closing", "stopped", "error"]
+      
+      auto_close_delay:
+        min: 0
+        max: 3600
+        description: "Auto-close delay in seconds"
+      
+      activity_logs:
+        item_constraints:
+          required_fields:
+            - timestamp
+            - event_type
+            - details
+          type_mappings:
+            timestamp: datetime
+            event_type: str
+            details: str
+            user_id: str
+            pin_used: str
+            location_triggered: bool
+      
+      authorized_pins:
+        description: "List of authorized PIN codes (hashed)"
+
+# Default values
+defaults:
+  profile:
+    type: "smart_garage"
+    garage_type: "residential"
+    hardware_version: "v1.0"
+    firmware_version: "1.0.0"
+  
+  metadata:
+    status: "active"
+  
+  data:
+    door_status: "closed"
+    activity_logs: []
+    authorized_pins: []
+    geofence_enabled: false
+    auto_close_enabled: true
+    auto_close_delay: 300
+
+# Commands that can be sent to the garage
+commands:
+  - name: open_door
+    description: "Open the garage door"
+    parameters: []
+  
+  - name: close_door
+    description: "Close the garage door"
+    parameters: []
+  
+  - name: stop_door
+    description: "Stop the garage door movement"
+    parameters: []
+  
+  - name: add_pin
+    description: "Add a new authorized PIN"
+    parameters:
+      - name: pin_hash
+        type: str
+        required: true
+      - name: user_name
+        type: str
+        required: true
+  
+  - name: remove_pin
+    description: "Remove an authorized PIN"
+    parameters:
+      - name: pin_hash
+        type: str
+        required: true
+  
+  - name: set_auto_close
+    description: "Configure auto-close feature"
+    parameters:
+      - name: enabled
+        type: bool
+        required: true
+      - name: delay
+        type: int
+        required: false
+        default: 300
